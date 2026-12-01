@@ -1,7 +1,6 @@
 import type { NextRequest } from "next/server";
 
-const MIN_SUBMIT_MS = 3_000;
-const RATE_LIMIT_MAX = 5;
+const RATE_LIMIT_MAX = 8;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 
 type RateBucket = number[];
@@ -14,9 +13,10 @@ export type ContactSpamInput = {
   phone?: string | null;
   message: string;
   requestType?: "contact" | "callback";
+  /** Honeypot — must stay empty. Avoid common autofill names like website/company. */
+  hs_hp_field?: string | null;
   website?: string | null;
   company?: string | null;
-  formStartedAt?: number | null;
 };
 
 export type SpamCheckResult =
@@ -30,23 +30,17 @@ function vowelRatio(word: string): number {
   return vowels / letters.length;
 }
 
+/** Only flag clear random blobs like "GzcWTyIpsDGdpnFiAcROBy". */
 function looksLikeRandomToken(token: string): boolean {
   const cleaned = token.replace(/[^a-z]/gi, "");
-  if (cleaned.length < 8) return false;
+  if (cleaned.length < 12) return false;
 
-  // Long mixed-case runs without spaces are typical of bots.
   const hasMixedCase = /[a-z]/.test(token) && /[A-Z]/.test(token);
-  if (hasMixedCase && !/\s/.test(token) && cleaned.length >= 12) {
+  if (hasMixedCase && !/\s/.test(token) && cleaned.length >= 14) {
     return true;
   }
 
-  // Very low vowel density on longer tokens (e.g. "GzcWTyIpsDGdpnFiAcROBy").
-  if (cleaned.length >= 10 && vowelRatio(cleaned) < 0.2) {
-    return true;
-  }
-
-  // Long consonant clusters without a vowel break.
-  if (/[bcdfghjklmnpqrstvwxyz]{5,}/i.test(cleaned)) {
+  if (cleaned.length >= 14 && vowelRatio(cleaned) < 0.18) {
     return true;
   }
 
@@ -62,15 +56,11 @@ function nameLooksGibberish(name: string): boolean {
 
   if (!parts.length) return true;
 
-  const suspicious = parts.filter((part) => {
-    if (part.length < 3) return false;
-    if (looksLikeRandomToken(part)) return true;
-    // Short "words" with almost no vowels: "Xlevxhx", "Qvwqq"
-    if (part.length >= 5 && vowelRatio(part) < 0.25) return true;
-    return false;
-  });
+  // Only block when every substantial part looks like a random blob.
+  const substantial = parts.filter((part) => part.length >= 6);
+  if (!substantial.length) return false;
 
-  return suspicious.length >= Math.ceil(parts.length / 2);
+  return substantial.every((part) => looksLikeRandomToken(part) || vowelRatio(part) < 0.12);
 }
 
 function messageLooksGibberish(
@@ -80,28 +70,20 @@ function messageLooksGibberish(
   const trimmed = message.trim();
   if (!trimmed) return true;
 
-  // Callback messages are server-composed templates; skip deep checks.
+  // Callback messages are composed templates; skip deep checks.
   if (requestType === "callback") return false;
 
+  // Single long random token with no spaces (classic bot payload).
+  if (!/\s/.test(trimmed) && looksLikeRandomToken(trimmed)) {
+    return true;
+  }
+
   const words = trimmed.split(/\s+/).filter(Boolean);
-
-  if (words.length < 2 && trimmed.length < 40) {
-    return true;
-  }
-
-  if (words.length === 1 && looksLikeRandomToken(words[0]!)) {
-    return true;
-  }
-
-  // Mostly random tokens with no real phrasing.
-  const randomWords = words.filter((w) => looksLikeRandomToken(w));
-  if (words.length >= 2 && randomWords.length >= words.length * 0.6) {
-    return true;
-  }
-
-  // No spaces and long alphanumeric blob.
-  if (!/\s/.test(trimmed) && trimmed.length >= 16 && /[a-z]/i.test(trimmed)) {
-    return true;
+  if (words.length >= 3) {
+    const randomWords = words.filter((w) => looksLikeRandomToken(w));
+    if (randomWords.length >= words.length * 0.75) {
+      return true;
+    }
   }
 
   return false;
@@ -112,12 +94,8 @@ function phoneLooksInvalid(phone: string | null | undefined): boolean {
   const value = phone.trim();
   const digits = value.replace(/\D/g, "");
 
-  // Letters-only "phones" like "CdRzIsqokPwBTPvo"
+  // Letters-only junk phones like "CdRzIsqokPwBTPvo"
   if (/[a-z]/i.test(value) && digits.length < 7) {
-    return true;
-  }
-
-  if (digits.length > 0 && digits.length < 7) {
     return true;
   }
 
@@ -158,16 +136,12 @@ export function isRateLimited(ip: string): boolean {
 export function checkContactSpam(input: ContactSpamInput): SpamCheckResult {
   const requestType = input.requestType ?? "contact";
 
-  if (input.website?.trim() || input.company?.trim()) {
-    return { spam: true, reason: "honeypot" };
-  }
-
   if (
-    typeof input.formStartedAt !== "number" ||
-    !Number.isFinite(input.formStartedAt) ||
-    Date.now() - input.formStartedAt < MIN_SUBMIT_MS
+    input.hs_hp_field?.trim() ||
+    input.website?.trim() ||
+    input.company?.trim()
   ) {
-    return { spam: true, reason: "too_fast_or_missing_timing" };
+    return { spam: true, reason: "honeypot" };
   }
 
   if (nameLooksGibberish(input.name)) {

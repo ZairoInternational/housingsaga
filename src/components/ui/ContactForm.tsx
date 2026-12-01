@@ -28,7 +28,7 @@ export default function ContactForm() {
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("General Inquiry");
   const [message, setMessage] = useState("");
-  const [website, setWebsite] = useState("");
+  const [honeypot, setHoneypot] = useState("");
   const [formStartedAt, setFormStartedAt] = useState(() => Date.now());
   const [status, setStatus] = useState<FormStatus>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -60,7 +60,7 @@ export default function ContactForm() {
           phone: null,
           subject: subject.trim() || null,
           message: message.trim(),
-          website,
+          hs_hp_field: honeypot,
           formStartedAt,
         }),
       });
@@ -91,7 +91,7 @@ export default function ContactForm() {
       setEmail("");
       setSubject("General Inquiry");
       setMessage("");
-      setWebsite("");
+      setHoneypot("");
       setFormStartedAt(Date.now());
     } catch {
       const errorMessage = t("failed");
@@ -123,15 +123,15 @@ export default function ContactForm() {
           aria-hidden="true"
           className="absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
         >
-          <label htmlFor="contact-website">Website</label>
+          <label htmlFor="contact-hs-hp">Leave blank</label>
           <input
-            id="contact-website"
-            name="website"
+            id="contact-hs-hp"
+            name="hs_hp_field"
             type="text"
             tabIndex={-1}
             autoComplete="off"
-            value={website}
-            onChange={(e) => setWebsite(e.target.value)}
+            value={honeypot}
+            onChange={(e) => setHoneypot(e.target.value)}
           />
         </div>
 
