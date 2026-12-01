@@ -7,6 +7,11 @@ import {
   sendEmail,
 } from "@/lib/mailer";
 import { renderContactEmail } from "@/lib/email-templates/contact";
+import {
+  checkContactSpam,
+  getClientIp,
+  isRateLimited,
+} from "@/lib/contact-spam";
 
 const contactBodySchema = z
   .object({
@@ -23,6 +28,9 @@ const contactBodySchema = z
     preferredDate: z.string().optional().nullable(),
     preferredWindow: z.string().optional().nullable(),
     reason: z.string().trim().min(1).max(200).optional().nullable(),
+    website: z.string().optional().nullable(),
+    company: z.string().optional().nullable(),
+    formStartedAt: z.number().optional().nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.requestType === "callback") {
@@ -87,6 +95,28 @@ export async function POST(request: NextRequest) {
         },
         { status: 400 },
       );
+    }
+
+    const ip = getClientIp(request);
+    if (isRateLimited(ip)) {
+      console.warn("[CONTACT][SPAM]", { reason: "rate_limit", ip });
+      return NextResponse.json({ ok: true }, { status: 200 });
+    }
+
+    const spam = checkContactSpam({
+      name: parsed.data.name,
+      email: parsed.data.email,
+      phone: parsed.data.phone,
+      message: parsed.data.message,
+      requestType: parsed.data.requestType,
+      website: parsed.data.website,
+      company: parsed.data.company,
+      formStartedAt: parsed.data.formStartedAt,
+    });
+
+    if (spam.spam) {
+      console.warn("[CONTACT][SPAM]", { reason: spam.reason, ip });
+      return NextResponse.json({ ok: true }, { status: 200 });
     }
 
     const recipient =

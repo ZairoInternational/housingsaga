@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ArrowRight,
   ChevronDown,
@@ -28,8 +28,14 @@ export default function ContactForm() {
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("General Inquiry");
   const [message, setMessage] = useState("");
+  const [website, setWebsite] = useState("");
+  const [formStartedAt, setFormStartedAt] = useState(() => Date.now());
   const [status, setStatus] = useState<FormStatus>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    setFormStartedAt(Date.now());
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,6 +60,8 @@ export default function ContactForm() {
           phone: null,
           subject: subject.trim() || null,
           message: message.trim(),
+          website,
+          formStartedAt,
         }),
       });
 
@@ -83,6 +91,8 @@ export default function ContactForm() {
       setEmail("");
       setSubject("General Inquiry");
       setMessage("");
+      setWebsite("");
+      setFormStartedAt(Date.now());
     } catch {
       const errorMessage = t("failed");
       setStatus({ type: "error", message: errorMessage });
@@ -109,6 +119,22 @@ export default function ContactForm() {
       </div>
 
       <form className="flex flex-col gap-3.5 sm:gap-4" onSubmit={handleSubmit}>
+        <div
+          aria-hidden="true"
+          className="absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
+        >
+          <label htmlFor="contact-website">Website</label>
+          <input
+            id="contact-website"
+            name="website"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            value={website}
+            onChange={(e) => setWebsite(e.target.value)}
+          />
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
           <Field
             icon={<UserRound className="h-4 w-4" />}
