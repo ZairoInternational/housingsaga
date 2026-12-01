@@ -68,6 +68,8 @@ export default function CallbackRequestModal({
   const [windowSlot, setWindowSlot] = useState<string>(TIME_WINDOWS[2].value);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [website, setWebsite] = useState("");
+  const [formStartedAt, setFormStartedAt] = useState(() => Date.now());
 
   useEffect(() => {
     setMounted(true);
@@ -76,6 +78,8 @@ export default function CallbackRequestModal({
   useEffect(() => {
     if (!open) return;
     setReason(normalizeReason(defaultReason));
+    setFormStartedAt(Date.now());
+    setWebsite("");
   }, [open, defaultReason]);
 
   useEffect(() => {
@@ -124,6 +128,8 @@ export default function CallbackRequestModal({
     setReasonOther("");
     setDate(tomorrowISODate());
     setWindowSlot(TIME_WINDOWS[2].value);
+    setWebsite("");
+    setFormStartedAt(Date.now());
     onClose();
   };
 
@@ -153,6 +159,8 @@ export default function CallbackRequestModal({
           preferredDate: date,
           preferredWindow: windowSlot,
           reason: resolvedReason,
+          website,
+          formStartedAt,
         }),
       });
 
@@ -278,6 +286,22 @@ export default function CallbackRequestModal({
               onSubmit={handleSubmit}
               className="px-4 sm:px-6 py-4 sm:py-6 flex flex-col gap-3.5 sm:gap-4"
             >
+              <div
+                aria-hidden="true"
+                className="absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
+              >
+                <label htmlFor="callback-website">Website</label>
+                <input
+                  id="callback-website"
+                  name="website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                />
+              </div>
+
               <Field
                 label="Name *"
                 value={name}
