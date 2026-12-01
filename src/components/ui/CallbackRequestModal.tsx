@@ -68,7 +68,7 @@ export default function CallbackRequestModal({
   const [windowSlot, setWindowSlot] = useState<string>(TIME_WINDOWS[2].value);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [website, setWebsite] = useState("");
+  const [honeypot, setHoneypot] = useState("");
   const [formStartedAt, setFormStartedAt] = useState(() => Date.now());
 
   useEffect(() => {
@@ -79,7 +79,7 @@ export default function CallbackRequestModal({
     if (!open) return;
     setReason(normalizeReason(defaultReason));
     setFormStartedAt(Date.now());
-    setWebsite("");
+    setHoneypot("");
   }, [open, defaultReason]);
 
   useEffect(() => {
@@ -128,7 +128,7 @@ export default function CallbackRequestModal({
     setReasonOther("");
     setDate(tomorrowISODate());
     setWindowSlot(TIME_WINDOWS[2].value);
-    setWebsite("");
+    setHoneypot("");
     setFormStartedAt(Date.now());
     onClose();
   };
@@ -159,7 +159,7 @@ export default function CallbackRequestModal({
           preferredDate: date,
           preferredWindow: windowSlot,
           reason: resolvedReason,
-          website,
+          hs_hp_field: honeypot,
           formStartedAt,
         }),
       });
@@ -290,15 +290,15 @@ export default function CallbackRequestModal({
                 aria-hidden="true"
                 className="absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
               >
-                <label htmlFor="callback-website">Website</label>
+                <label htmlFor="callback-hs-hp">Leave blank</label>
                 <input
-                  id="callback-website"
-                  name="website"
+                  id="callback-hs-hp"
+                  name="hs_hp_field"
                   type="text"
                   tabIndex={-1}
                   autoComplete="off"
-                  value={website}
-                  onChange={(e) => setWebsite(e.target.value)}
+                  value={honeypot}
+                  onChange={(e) => setHoneypot(e.target.value)}
                 />
               </div>
 

@@ -28,8 +28,10 @@ const contactBodySchema = z
     preferredDate: z.string().optional().nullable(),
     preferredWindow: z.string().optional().nullable(),
     reason: z.string().trim().min(1).max(200).optional().nullable(),
+    hs_hp_field: z.string().optional().nullable(),
     website: z.string().optional().nullable(),
     company: z.string().optional().nullable(),
+    // Accepted for backward compatibility; timing is not used to block.
     formStartedAt: z.number().optional().nullable(),
   })
   .superRefine((data, ctx) => {
@@ -109,9 +111,9 @@ export async function POST(request: NextRequest) {
       phone: parsed.data.phone,
       message: parsed.data.message,
       requestType: parsed.data.requestType,
+      hs_hp_field: parsed.data.hs_hp_field,
       website: parsed.data.website,
       company: parsed.data.company,
-      formStartedAt: parsed.data.formStartedAt,
     });
 
     if (spam.spam) {
